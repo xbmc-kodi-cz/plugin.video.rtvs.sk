@@ -40,9 +40,13 @@ msgid "240p"
 msgstr "240p"
 
 msgctxt "#30070"
-msgid "Related videos"
-msgstr "Podobné videá"
+msgid "Go to show"
+msgstr "Prejsť na reláciu"
 
 msgctxt "#30103"
 msgid "General"
 msgstr "Hlavné"
+
+msgctxt "#30104"
+msgid "Offer audio description (2nd audio stream, best quality only)"
+msgstr "Ponúknuť audiokomentár (2. zvuková stopa, len najvyššia kvalita)"

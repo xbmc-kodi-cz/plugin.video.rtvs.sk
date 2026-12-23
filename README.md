@@ -10,10 +10,14 @@ Plugin umožňuje:
   - podľa abecedy
   - podľa dátumu
   - podľa žánru
+  - odporúčané
 - archív rozhlasových staníc:
   - podľa abecedy
   - podľa dátumu
 - archív extra rozhlasových staníc
+- vyhľadávanie relácií v televíznom aj rozhlasovom archíve
+- slovenské titulky v televíznom archíve (ak ich relácia má)
+- audiokomentár v televíznom archíve (treba zapnúť v nastaveniach, je to druhá zvuková stopa)
 
 podľa dátumu - dátumy sú vždy po mesiaci, preto sa treba preklikať k danému dátumu a nie sú naraz zobrazené (podobne ako na webe)
 

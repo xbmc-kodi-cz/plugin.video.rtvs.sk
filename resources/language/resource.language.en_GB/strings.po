@@ -40,9 +40,13 @@ msgid "240p"
 msgstr ""
 
 msgctxt "#30070"
-msgid "Related videos"
+msgid "Go to show"
 msgstr ""
 
 msgctxt "#30103"
 msgid "General"
+msgstr ""
+
+msgctxt "#30104"
+msgid "Offer audio description (2nd audio stream, best quality only)"
 msgstr ""

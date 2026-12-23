@@ -1,3 +1,16 @@
+[B]2.0.0:[/B]
+- fix radio archive, live radio and missing episode titles
+- fix missing shows in tv A-Z and tv by date
+- add search (tv and radio)
+- add subtitles in tv archive
+- add audio description (optional, see settings)
+- add sorting in lists
+- add broadcast times and channel selection in tv by date
+- add tv: recommended
+- group language versions of one show
+- distinguish shows and series with the same name (by year or date)
+- show whole year of radio episodes at once
+- mark live programmes which are not available on the internet
 [B]1.9.18:[/B]
 - fix archive A-Z padding tv and radio
 - add new item tv: genres
