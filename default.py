@@ -23,7 +23,7 @@ import os
 
 sys.path.append(os.path.join (os.path.dirname(__file__), 'resources', 'lib'))
 import rtvs
-import xbmcprovider, xbmcaddon, xbmcutil, xbmcgui, xbmcplugin, xbmc
+import xbmcprovider, xbmcaddon, xbmcutil, xbmcgui, xbmcplugin, xbmc, xbmcvfs
 import util, resolver
 from provider import ResolveException
 
@@ -32,9 +32,42 @@ __scriptname__ = 'rtvs.sk'
 __addon__ = xbmcaddon.Addon(id=__scriptid__)
 __language__ = __addon__.getLocalizedString
 
-settings = {'downloads':__addon__.getSetting('downloads'), 'quality':__addon__.getSetting('quality')}
+settings = {'downloads':__addon__.getSetting('downloads'), 'quality':__addon__.getSetting('quality'),
+            'audiodesc':__addon__.getSetting('audiodesc'),
+            'keep-searches':'20'}
 
 class RtvsXBMCContentProvider(xbmcprovider.XBMCMultiResolverContentProvider):
+
+    def list(self, items):
+        if self.provider.sort == 'date':
+            for i, item in enumerate(items):
+                item['sorttitle'] = '%05d' % i
+        xbmcprovider.XBMCMultiResolverContentProvider.list(self, items)
+        # bez metody triedenia Kodi ignoruje aj prepinac vzostupne/zostupne
+        # Prva metoda je predvolena a vzdy vzostupna. Datum by teda zacinal najstarsou epizodou,
+        # preto je prvy pomocny nazov s poradim z doplnku (od najnovsej), ktory sa da aj otocit.
+        methods = {'title': [xbmcplugin.SORT_METHOD_LABEL],
+                   'date': [xbmcplugin.SORT_METHOD_VIDEO_SORT_TITLE, xbmcplugin.SORT_METHOD_DATE]}
+        for method in methods.get(self.provider.sort, []):
+            xbmcplugin.addSortMethod(int(sys.argv[1]), method)
+
+    def do_search(self, what):
+        if what in ('', '#'):
+            kb = xbmc.Keyboard('', xbmcutil.__lang__(30003), False)
+            kb.doModal()
+            what = kb.getText().strip() if kb.isConfirmed() else ''
+        if not what:
+            # zrusene zadavanie: nehladat a neukladat do historie
+            return xbmcplugin.endOfDirectory(int(sys.argv[1]), succeeded=False)
+        return xbmcprovider.XBMCMultiResolverContentProvider.do_search(self, what)
+
+    def _extract_infolabels(self, item):
+        labels = xbmcprovider.XBMCMultiResolverContentProvider._extract_infolabels(self, item)
+        if 'sorttitle' in item:
+            labels['sorttitle'] = item['sorttitle']
+        if item.get('air'):
+            labels['date'] = '.'.join(reversed(item['air'][:10].split('-')))
+        return labels
 
     def play(self, item):
         stream = self.resolve(item['url'])
@@ -49,6 +82,8 @@ class RtvsXBMCContentProvider(xbmcprovider.XBMCMultiResolverContentProvider):
                 playlist.add(video['url'], li)
             stream = stream[0]
         if stream:
+            if self.settings['audiodesc'] == 'true' and stream.get('manifest_url'):
+                stream['url'] = stream['manifest_url']
             xbmcutil.reportUsage(self.addon_id, self.addon_id + '/play')
             if 'headers' in stream.keys():
                 for header in stream['headers']:
@@ -60,8 +95,27 @@ class RtvsXBMCContentProvider(xbmcprovider.XBMCMultiResolverContentProvider):
                 li.setProperty('inputstreamaddon','inputstream.adaptive')
                 li.setProperty('inputstream', 'inputstream.adaptive')
                 li.setProperty('inputstream.adaptive.manifest_type','hls')
+            subs = self.download_subtitles(stream['subs'])
+            if subs:
+                li.setSubtitles([subs])
             xbmcplugin.setResolvedUrl(int(sys.argv[1]), True, li)
-            xbmcutil.load_subtitles(stream['subs'])
+
+    def download_subtitles(self, url):
+        # Titulky sa len pridaju k videu, o ich zobrazeni rozhoduje nastavenie Kodi. Jazyk urcuje Kodi
+        # z nazvu suboru. Zapisovat treba cez xbmcvfs, inak Kodi novy subor nevidi (cache adresarov).
+        # Chyba nesmie zabranit prehratiu videa.
+        if not url:
+            return None
+        try:
+            path = 'special://temp/stvr.sk.vtt'
+            data = util.request(url)
+            with xbmcvfs.File(path, 'w') as f:
+                if not f.write(data):
+                    raise IOError('zapis zlyhal')
+            return path
+        except Exception as e:
+            util.error('titulky: %s' % e)
+            return None
 
     def resolve(self, url):
         def select_cb(resolved):
@@ -107,11 +161,12 @@ class RtvsXBMCContentProvider(xbmcprovider.XBMCMultiResolverContentProvider):
         except ResolveException as e:
             self._handle_exc(e)
 
+rtvs.RtvsContentProvider.show_audiodesc = settings['audiodesc'] == 'true'
+
 params = util.params()
 if params == {}:
     xbmcutil.init_usage_reporting(__scriptid__)
 try:
-    import xbmcvfs
     RtvsXBMCContentProvider(rtvs.RtvsContentProvider(tmp_dir=xbmcvfs.translatePath(__addon__.getAddonInfo('profile'))), settings, __addon__).run(params)
 except:
     RtvsXBMCContentProvider(rtvs.RtvsContentProvider(tmp_dir=xbmc.translatePath(__addon__.getAddonInfo('profile'))), settings, __addon__).run(params)
