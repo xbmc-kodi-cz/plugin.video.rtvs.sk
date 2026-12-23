@@ -52,6 +52,9 @@ START_AZ = 'id=\"tv-archiv-results\"'
 END_AZ = '<div class="footer'
 AZ_ITER_RE = r'<div class=\"[^\"]*tv-archiv__item\"[^>]*>\s*<a href=\"(?P<url>[^\"]+)\"[^>]*>.*?<img src=\"(?P<img>[^\"]+)\"[^>]*/?>.*?<h[23][^>]*>(?P<title>[^<]+)<\/h[23]>'
 
+# Blok "Odporucame" je na zaciatku kazdeho vypisu (pismeno aj datum) a s filtrom nesuvisi
+RECOMMENDED_RE = r'data-item-list-name=\"Odporúčame\".*?(?=data-item-list-name=\"|\Z)'
+
 START_AZ_RADIO = '<li class=\"list--radio-series__list list__headers\">'
 END_AZ_RADIO = '<div class="footer'
 AZ_ITER_RE_RADIO = r'title=\"(?P<title>[^\"]+)\" href=\"(?P<url>[^\"]+)\".+?__station[^"]+">(?P<station>[^\t]+).+?__series">(?P<series>[^<]+).+?__date">(?P<date>[^<]+)'
@@ -65,9 +68,7 @@ END_DATE_RADIO = '<div class=\"box box--live\">'
 DATE_ITER_RE_RADIO = r'title=\"(?P<title>[^\"]+)\" href=\"(?P<url>[^\"]+)\".+?__station">(?P<station>[^\t]+).+?__series">(?P<series>[^<]+).+?__date">(?P<date>[^<]+)'
 
 
-RADIO_STATION_START = 'class=\"box box--live\">'
-RADIO_STATION_END = '<!-- FOOTER -->'
-RADIO_STATION_ITER_RE = r'href=\"(?P<url>[^\"]+)\".+?title=\"(?P<title>[^\"]+)'
+RADIO_STATION_ITER_RE = r'<a class=\"[^\"]*playRadio[^\"]*\" href=\"(?P<url>[^\"]+)\" title=\"(?P<title>[^\"]+)\"'
 
 RADIO_EXTRA_START = 'class=\"router--archive-extra\">'
 RADIO_EXTRA_END = '<!-- ROZHLASOVE STANICE-->'
@@ -96,7 +97,7 @@ LISTING_PAGER_RE = '<a class=\'prev calendarRoller\' href=\'(?P<prevurl>[^\']+)\
 LISTING_DATE_RE = r'<div class=\'calendar-header\'>\s+.*?<h6>(?P<date>[^<]+)</h6>'
 LISTING_ITER_RE = r'<td class=(\"day\"|\"active day\")>\s+<a href=[\'\"](?P<url>[^\"^\']+)[\"\'].*?>(?P<daynum>[\d]+)</a>\s+</td>'
 
-EPISODE_RE = r'<div class="article__header">.?<h2 class="page__title">(?P<title>[^<]+)</h2>.?<div class="article__date-name(?: article__date-name--valid)?">.*?(?P<plot>\d{1,2}.\d{1,2}.\d{4})'
+EPISODE_RE = r'<div class="article__header">\s*<h[12] class="page__title">(?P<title>[^<]+)</h[12]>(?:\s*<div class="article__date-name(?: article__date-name--valid)?">.*?(?P<plot>\d{1,2}.\d{1,2}.\d{4}))?'
 
 # Vyber roka/serie poradu ("Vsetky serie" / 2026 / 2025 / ...) -- kazda opcia ma
 # svoje vlastne 's' id pre /json/tv/archiv (viz list_show)
@@ -181,7 +182,7 @@ class RtvsContentProvider(ContentProvider):
         urllib2.install_opener(opener)
 
     def _fix_url(self, url):
-        if url.startswith('/json/') or url.startswith('/televizia/archiv/'):
+        if url.startswith(('/json/', '/televizia/archiv/', '/radio/archiv/')):
             return HOST + url
         return self._url(url)
 
@@ -374,7 +375,6 @@ class RtvsContentProvider(ContentProvider):
         result = []
         self.info ('== get_list_radios ==')
         page = util.request(f'{HOST}/radio/radia')
-        page = util.substr(page, RADIO_STATION_START, RADIO_STATION_END)
         for m in re.finditer(RADIO_STATION_ITER_RE, page, re.IGNORECASE | re.DOTALL):
             item = self.video_item()
             item['title'] = m.group('title')
@@ -646,6 +646,7 @@ class RtvsContentProvider(ContentProvider):
         # self.info(page)
         result = []
         page = util.substr(page, START_AZ, END_AZ)
+        page = re.sub(RECOMMENDED_RE, '', page, count=1, flags=re.DOTALL)
         for m in re.finditer(AZ_ITER_RE, page, re.IGNORECASE | re.DOTALL):
             item = self.dir_item()
             title = util.decode_html(m.group('title'))
@@ -686,6 +687,7 @@ class RtvsContentProvider(ContentProvider):
         result = []
         # self.info ('== list_date ==')
         page = util.substr(page, START_DATE, END_DATE)
+        page = re.sub(RECOMMENDED_RE, '', page, count=1, flags=re.DOTALL)
         page = re.sub('<p class=\"perex\"></p>', '<p class=\"perex\">&nbsp;</p>', page)
         # self.info(page)
         for m in re.finditer(DATE_ITER_RE, page, re.IGNORECASE | re.DOTALL):
@@ -875,7 +877,7 @@ class RtvsContentProvider(ContentProvider):
                 item['img'] = videodata.get('image', _item.get('img', ''))
                 result.append(item)
 
-        elif item['url'].find('/player/') != -1:
+        elif item['url'].find('/player/') != -1 or item['url'].endswith('/player'):
             if '/' == item['url'][-1]:
                 _url = item['url'][:-1]
             else:
